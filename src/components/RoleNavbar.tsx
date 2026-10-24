@@ -14,7 +14,8 @@ import {
   SlidersHorizontal,
   Mail,
   Building2,
-  Check
+  Check,
+  LogOut
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -24,6 +25,7 @@ interface RoleNavbarProps {
   userProfile: UserProfile;
   onUpdateProfile: (profile: UserProfile) => void;
   onOpenCreateEvent: () => void;
+  onLogout: () => void;
   eventCount: number;
 }
 
@@ -33,6 +35,7 @@ export const RoleNavbar = ({
   userProfile,
   onUpdateProfile,
   onOpenCreateEvent,
+  onLogout,
   eventCount,
 }: RoleNavbarProps) => {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -135,6 +138,18 @@ export const RoleNavbar = ({
                 </div>
               </div>
             </button>
+
+            {/* Sign Out Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onLogout}
+              title="Sign Out"
+              className="rounded-xl border-slate-200 text-slate-600 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 h-9 px-2.5 sm:px-3 text-xs"
+            >
+              <LogOut className="w-3.5 h-3.5 mr-1" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </Button>
           </div>
 
         </div>

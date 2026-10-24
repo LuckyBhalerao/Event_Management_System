@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { Event, Attendee, UserRole, UserProfile } from "@/types/event";
+import { Event, Attendee, UserRole, UserProfile, UserSession, StudentAccount } from "@/types/event";
 import { RoleNavbar } from "@/components/RoleNavbar";
 import { StudentPortal } from "@/components/StudentPortal";
 import { AdminPortal } from "@/components/AdminPortal";
+import { AuthPortal } from "@/components/AuthPortal";
 import { EventEditorDialog } from "@/components/EventEditorDialog";
 import { RsvpDialog } from "@/components/RsvpDialog";
 import { EventRosterModal } from "@/components/EventRosterModal";
@@ -10,25 +11,47 @@ import { toast } from "sonner";
 
 const STORAGE_KEY_EVENTS = "ems_database_events";
 const STORAGE_KEY_MY_PASSES = "ems_database_my_passes";
-const STORAGE_KEY_USER_PROFILE = "ems_user_profile";
-const STORAGE_KEY_ACTIVE_ROLE = "ems_active_role";
+const STORAGE_KEY_STUDENTS = "ems_registered_students";
+const STORAGE_KEY_SESSION = "ems_user_session";
+const STORAGE_KEY_ADMIN_PROFILE = "ems_admin_profile";
 
 const Index = () => {
-  // Active role ('student' | 'admin')
-  const [role, setRole] = useState<UserRole>(() => {
+  // Persistent Registered Student Accounts in database
+  const [registeredStudents, setRegisteredStudents] = useState<StudentAccount[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_ACTIVE_ROLE);
-      if (saved === 'admin' || saved === 'student') return saved;
-    } catch {
-      // default
+      const saved = localStorage.getItem(STORAGE_KEY_STUDENTS);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.error(e);
     }
-    return 'student';
+    return [
+      {
+        id: "std-1",
+        name: "Alex Rivera",
+        email: "alex.rivera@university.edu",
+        studentId: "STU-2025-081",
+        department: "Computer Science & Engineering",
+        password: "student123",
+        registeredAt: new Date().toISOString(),
+      }
+    ];
   });
 
-  // Admin Profile (defaults to Lucky Bhalerao)
+  // Active Authenticated Session (requires Login first)
+  const [session, setSession] = useState<UserSession | null>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_SESSION);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.error(e);
+    }
+    return null;
+  });
+
+  // Admin Profile (Lucky Bhalerao)
   const [adminProfile, setAdminProfile] = useState<UserProfile>(() => {
     try {
-      const saved = localStorage.getItem("ems_admin_profile");
+      const saved = localStorage.getItem(STORAGE_KEY_ADMIN_PROFILE);
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.error(e);
@@ -38,23 +61,6 @@ const Index = () => {
       name: 'Lucky Bhalerao',
       email: 'lucky775808@gmail.com',
       department: 'Campus Event Operations & Administration'
-    };
-  });
-
-  // Student Profile
-  const [studentProfile, setStudentProfile] = useState<UserProfile>(() => {
-    try {
-      const saved = localStorage.getItem("ems_student_profile");
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.error(e);
-    }
-    return {
-      role: 'student',
-      name: 'Alex Rivera',
-      email: 'alex.rivera@university.edu',
-      studentId: 'STU-2025-081',
-      department: 'Computer Science'
     };
   });
 
@@ -109,34 +115,79 @@ const Index = () => {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY_ACTIVE_ROLE, role);
+      localStorage.setItem(STORAGE_KEY_STUDENTS, JSON.stringify(registeredStudents));
     } catch (e) {
       console.error(e);
     }
-  }, [role]);
+  }, [registeredStudents]);
 
   useEffect(() => {
     try {
-      localStorage.setItem("ems_admin_profile", JSON.stringify(adminProfile));
+      if (session) {
+        localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(session));
+      } else {
+        localStorage.removeItem(STORAGE_KEY_SESSION);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, [session]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_ADMIN_PROFILE, JSON.stringify(adminProfile));
     } catch (e) {
       console.error(e);
     }
   }, [adminProfile]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem("ems_student_profile", JSON.stringify(studentProfile));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [studentProfile]);
+  // Handle new student registration
+  const handleRegisterStudent = (newStudentData: Omit<StudentAccount, 'id' | 'registeredAt'>) => {
+    const newStudent: StudentAccount = {
+      id: Date.now().toString(),
+      ...newStudentData,
+      registeredAt: new Date().toISOString(),
+    };
+    setRegisteredStudents(prev => [...prev, newStudent]);
+    return newStudent;
+  };
 
-  const activeProfile = role === 'admin' ? adminProfile : studentProfile;
-  const handleUpdateActiveProfile = (updated: UserProfile) => {
-    if (role === 'admin') {
-      setAdminProfile(updated);
+  const handleLoginSuccess = (userSession: UserSession) => {
+    setSession(userSession);
+  };
+
+  const handleLogout = () => {
+    setSession(null);
+    toast.info("Signed out. Please log in to continue.");
+  };
+
+  const handleRoleSwitch = (newRole: UserRole) => {
+    if (newRole === session?.role) return;
+    
+    if (newRole === 'admin') {
+      // Switching to Admin Suite: log into admin session
+      setSession({
+        role: 'admin',
+        name: adminProfile.name,
+        email: adminProfile.email,
+        department: adminProfile.department,
+      });
+      toast.info("Switched to Administrator Suite.");
     } else {
-      setStudentProfile(updated);
+      // Switching to Student: if registered students exist, use active or prompt
+      if (registeredStudents.length > 0) {
+        const student = registeredStudents[0];
+        setSession({
+          role: 'student',
+          name: student.name,
+          email: student.email,
+          studentId: student.studentId,
+          department: student.department,
+        });
+        toast.info(`Switched to Student Portal (${student.name}).`);
+      } else {
+        setSession(null);
+      }
     }
   };
 
@@ -225,7 +276,7 @@ const Index = () => {
       eventTitle: event.title,
       name: attendeeData.name,
       email: attendeeData.email,
-      studentId: attendeeData.studentId || userProfile.studentId,
+      studentId: attendeeData.studentId || session?.studentId,
       ticketCode,
       registeredAt: new Date().toISOString(),
       checkedIn: false,
@@ -310,26 +361,46 @@ const Index = () => {
     }
   }, [events]);
 
+  // If no active session, render the Authentication Portal
+  if (!session) {
+    return (
+      <AuthPortal
+        onLoginSuccess={handleLoginSuccess}
+        registeredStudents={registeredStudents}
+        onRegisterStudent={handleRegisterStudent}
+      />
+    );
+  }
+
+  // Filter student passes for this authenticated student
+  const studentPasses = session.role === 'student'
+    ? myAttendees.filter(a => 
+        (session.email && a.email.toLowerCase() === session.email.toLowerCase()) ||
+        (session.studentId && a.studentId && a.studentId.toLowerCase() === session.studentId.toLowerCase())
+      )
+    : myAttendees;
+
   return (
     <div className="min-h-screen bg-slate-50/70 text-slate-800 flex flex-col font-sans">
       
-      {/* Institutional Top Navbar with Role Switcher */}
+      {/* Top Navbar with Role Switcher & Sign Out */}
       <RoleNavbar
-        currentRole={role}
-        onSelectRole={setRole}
-        userProfile={activeProfile}
-        onUpdateProfile={handleUpdateActiveProfile}
+        currentRole={session.role}
+        onSelectRole={handleRoleSwitch}
+        userProfile={session}
+        onUpdateProfile={(updated) => setSession({ ...session, ...updated })}
         onOpenCreateEvent={handleOpenCreateEvent}
+        onLogout={handleLogout}
         eventCount={events.length}
       />
 
-      {/* Main Workspace depending on active Role */}
+      {/* Main Workspace based on Authenticated Role */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        {role === 'student' ? (
+        {session.role === 'student' ? (
           <StudentPortal
             events={events}
-            myAttendees={myAttendees}
-            studentProfile={studentProfile}
+            myAttendees={studentPasses}
+            studentProfile={session}
             onOpenRsvp={handleOpenRsvp}
             onCancelPass={handleCancelPass}
           />
@@ -352,12 +423,14 @@ const Index = () => {
       <footer className="border-t border-slate-200/80 bg-white py-6 mt-12 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p className="font-medium text-slate-600">
-            Event Management System (EMS) • Professional Role-Based Campus Architecture
+            Event Management System (EMS) • Campus Authentication & Role Isolation
           </p>
           <div className="flex items-center gap-4 text-[11px] text-slate-400">
-            <span>Role: {role === 'admin' ? "Administrator Suite" : "Student Portal"}</span>
+            <span>Signed in as {session.name} ({session.role === 'admin' ? "Administrator" : "Student"})</span>
             <span>•</span>
-            <span>Real-time Local Storage</span>
+            <button onClick={handleLogout} className="text-rose-600 hover:underline font-semibold">
+              Sign Out
+            </button>
           </div>
         </div>
       </footer>
@@ -375,9 +448,9 @@ const Index = () => {
         isOpen={isRsvpOpen}
         onClose={() => setIsRsvpOpen(false)}
         event={rsvpEvent}
-        defaultName={studentProfile.name}
-        defaultEmail={studentProfile.email}
-        defaultStudentId={studentProfile.studentId}
+        defaultName={session.name}
+        defaultEmail={session.email}
+        defaultStudentId={session.studentId}
         onConfirm={handleConfirmRsvp}
       />
 
