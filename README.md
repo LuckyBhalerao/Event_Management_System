@@ -1,109 +1,86 @@
-# 🌟 Event Management System (EMS)
+# Event Management System (EMS)
 
-An enterprise-ready, modern **Event Management System** engineered for university campuses, corporate workshops, and student organizations. Built with **React 18**, **TypeScript**, **Vite**, **Tailwind CSS**, and **Shadcn UI**.
-
----
-
-## 🚀 Key Highlights & Features
-
-- **⚡ Real-Time RSVP & Seat Tracking**: Live capacity progress bars and automatic ticket confirmation prevent venue overbooking.
-- **🛡️ Role-Based Access Control**:
-  - **Student Portal**: Discover campus events, filter by categories, secure 1-click verified digital passes, and manage registrations.
-  - **Administrator Suite**: Create, edit, and delete events, track seat utilization metrics, and export data.
-- **🔍 Multi-Facet Event Directory**: Instant live keyword search, status filtering (Open Spots, Upcoming), and category filtering (Technology, Cultural, Sports, Academic, Workshop, Social).
-- **📊 Executive Analytics & CSV Export**: Admins can instantly analyze RSVPs, venue fill rates, and download comprehensive event reports in CSV format.
-- **🎨 Modern Glassmorphic Design**: Clean typography (Plus Jakarta Sans & Inter), subtle gradients, glowing ambient effects, and responsive mobile-first layouts.
+A full-stack **Event Management System** built with **React 18**, **TypeScript**, **Vite**, **Tailwind CSS**, **Flask**, and a persistent **SQLite** relational database (`backend/events.db`).
 
 ---
 
-## 🛠️ Technology Stack
+## Architecture Overview
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend Framework** | [React 18](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/) |
-| **Build Tooling** | [Vite 5](https://vitejs.dev/) with SWC compiler |
-| **Styling & Design** | [Tailwind CSS](https://tailwindcss.com/) + Custom Glassmorphism System |
-| **UI Components** | [Radix UI](https://www.radix-ui.com/) & [Shadcn UI](https://ui.shadcn.com/) |
-| **Icons** | [Lucide React](https://lucide.dev/) |
-| **State & Notifications** | React Hooks + Sonner / Shadcn Toast |
+| **Frontend** | React 18, TypeScript, Vite 5, Tailwind CSS, Radix / Shadcn UI, Lucide Icons, Sonner |
+| **Backend API** | Python Flask, Flask-CORS, Werkzeug Security (`PBKDF2` password hashing), HMAC-SHA256 Bearer Tokens |
+| **Database** | SQLite (`backend/events.db`) with `PRAGMA foreign_keys = ON`, parameterized `?` queries, and transactional RSVP seat checks |
 
 ---
 
-## 🔑 Quick Demo Credentials
+## SQLite Schema (`backend/schema.sql`)
 
-| Role | Username | Password | Access Capabilities |
+- **`users`**: `id`, `full_name`, `email` (`UNIQUE COLLATE NOCASE`), `password_hash`, `role` (`admin` | `participant`), `organization`, `student_id`, `created_at`
+- **`events`**: `id`, `title`, `description`, `category`, `venue`, `city`, `event_date`, `start_time`, `end_time`, `capacity` (`> 0`), `organizer_id` (`REFERENCES users(id) ON DELETE CASCADE`), `status` (`upcoming` | `ongoing` | `completed`), `registration_open`, `created_at`
+- **`registrations`**: `id`, `event_id` (`REFERENCES events(id) ON DELETE CASCADE`), `user_id` (`REFERENCES users(id) ON DELETE CASCADE`), `pass_code` (`UNIQUE`), `status` (`confirmed` | `checked_in` | `cancelled`), `registered_at`, `UNIQUE(event_id, user_id)`
+
+Initial data is seeded automatically by `db.init_db()` **only** when the `users` table is empty.
+
+---
+
+## Flask REST API Endpoints (`backend/app.py`)
+
+| Method & Route | Auth | Description |
+| :--- | :--- | :--- |
+| `GET /api/health` | Public | Health check & SQLite connectivity status |
+| `POST /api/auth/register` | Public | Register a new participant account and issue bearer token |
+| `POST /api/auth/login` | Public | Authenticate by email or student ID and issue bearer token |
+| `GET /api/auth/me` | Bearer | Fetch authenticated user profile |
+| `PATCH /api/auth/profile` | Bearer | Update user profile details in SQLite |
+| `GET /api/events` | Public | List events with live `registered_count` & `remaining_seats` (`search`, `category`, `status` filters) |
+| `POST /api/events` | Admin | Create a new event |
+| `PUT /api/events/<id>` | Admin | Update an existing event |
+| `DELETE /api/events/<id>` | Admin | Delete an event and cascade its registrations |
+| `POST /api/events/<id>/rsvp` | Bearer | Transactional seat check, duplicate guard, and unique `pass_code` issuance |
+| `DELETE /api/events/<id>/rsvp` | Bearer | Cancel active registration and release seat |
+| `GET /api/my-passes` | Bearer | List active digital passes for the authenticated user |
+| `GET /api/events/<id>/roster` | Admin | Fetch attendee roster for an event |
+| `PATCH /api/registrations/<id>/checkin` | Admin | Toggle or update registration status (`confirmed`, `checked_in`, `cancelled`) |
+| `GET /api/metrics` | Public | Live SQLite aggregates: totals, occupancy %, category breakdown, and recent registrations |
+
+---
+
+## Seeded Login Credentials
+
+| Role | Email / Identifier | Password | Capabilities |
 | :--- | :--- | :--- | :--- |
-| **Administrator** | `admin` | `admin123` | Full dashboard, create/edit/delete events, CSV report export |
-| **Student** | `Alex Rivera` (or any name) | `student123` | Register for sessions, view & cancel digital passes |
-
-> *Tip: The sign-in modal features 1-click **Demo Quick-Fill** buttons for immediate testing.*
+| **Administrator** | `lucky775808@gmail.com` | `Admin@2026` | Publish/edit/delete events, view live metrics, manage rosters & check-ins, export CSV |
+| **Participant** | `alex.rivera@university.edu` (`STU-2026-081`) | `Student@2026` | Browse & filter events, RSVP for digital passes, print/cancel passes |
 
 ---
 
-## 📦 Getting Started & Local Setup
+## Running Locally
 
-### Prerequisites
-- Node.js (version 18 or later)
-- npm or bun
+### 1. Start the Flask + SQLite Backend
 
-### 1. Clone the repository
-```bash
-git clone https://github.com/YOUR_USERNAME/event-management-system.git
-cd event-management-system
+From `Event_Management_System\Event_Management_System`:
+
+```powershell
+..\venv\Scripts\pip.exe install -r backend\requirements.txt
+..\venv\Scripts\python.exe backend\app.py
 ```
 
-### 2. Install dependencies
-```bash
+The API server runs at `http://127.0.0.1:5000` and initializes `backend/events.db` automatically.
+
+### 2. Start the React Frontend
+
+In a second terminal from `Event_Management_System\Event_Management_System`:
+
+```powershell
 npm install
-```
-
-### 3. Start development server
-```bash
 npm run dev
 ```
 
-The application will run locally at `http://localhost:8080/`.
+The React app runs at `http://localhost:8080` and connects to `http://127.0.0.1:5000/api` (override with `VITE_API_URL` if needed).
 
-### 4. Build for Production
-```bash
+### 3. Production Build
+
+```powershell
 npm run build
 ```
-
----
-
-## 📂 Project Architecture
-
-```
-event-management-system/
-├── public/                 # Static assets & icons
-├── src/
-│   ├── components/         # Modular application components
-│   │   ├── ui/             # Radix & Shadcn UI building blocks
-│   │   ├── Header.tsx      # Brand navbar & navigation
-│   │   ├── HeroSection.tsx # Landing hero with live metrics & quick chips
-│   │   ├── EventsDisplay.tsx # Search, filter bar, & capacity cards
-│   │   ├── UpcomingEventsSection.tsx # Public events directory
-│   │   ├── FeaturesSection.tsx # 6-pillar high-tech capability showcase
-│   │   ├── HowItWorksSection.tsx # 3-step workflow diagram
-│   │   ├── StudentDashboard.tsx # Student pass manager & registered schedule
-│   │   ├── AdminDashboard.tsx   # Admin metrics, CSV export, & event table
-│   │   ├── EventForm.tsx        # Event creation & editing dialog
-│   │   ├── LoginModal.tsx       # Dual-role authentication modal
-│   │   └── Footer.tsx           # Footer & repository links
-│   ├── hooks/              # Custom React utility hooks
-│   ├── pages/
-│   │   ├── Index.tsx       # Central application state & routing
-│   │   └── NotFound.tsx    # 404 error page
-│   ├── index.css           # Global design system & theme variables
-│   └── main.tsx            # React application root
-├── index.html              # HTML entry point with meta tags & Google fonts
-├── package.json            # Project manifest & dependencies
-├── tailwind.config.ts      # Tailwind CSS design system tokens
-└── vite.config.ts          # Vite build configuration
-```
-
----
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE). Feel free to fork, customize, and deploy for your institution or portfolio!

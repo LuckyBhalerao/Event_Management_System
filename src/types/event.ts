@@ -1,54 +1,115 @@
-export type UserRole = 'admin' | 'student';
+export type UserRole = 'admin' | 'participant';
 
-export interface StudentAccount {
-  id: string;
-  name: string;
-  email: string;
-  studentId: string;
-  department: string;
-  password: string;
-  registeredAt: string;
-}
+export type EventStatus = 'upcoming' | 'ongoing' | 'completed';
+
+export type RegistrationStatus = 'confirmed' | 'checked_in' | 'cancelled';
 
 export interface UserSession {
+  id: number;
   role: UserRole;
-  name: string;
+  full_name: string;
   email: string;
-  studentId?: string;
-  department?: string;
+  organization?: string | null;
+  student_id?: string | null;
+  created_at?: string;
 }
 
-export interface UserProfile {
-  role: UserRole;
-  name: string;
-  email: string;
-  studentId?: string;
-  department?: string;
-}
-
-export interface Attendee {
-  id: string;
-  eventId: string;
-  eventTitle: string;
-  name: string;
-  email: string;
-  studentId?: string;
-  ticketCode: string;
-  registeredAt: string;
-  checkedIn: boolean;
-}
-
-export interface Event {
-  id: string;
+export interface EventItem {
+  id: number;
   title: string;
   description: string;
-  date: string;
-  time: string;
-  location: string;
-  maxAttendees: number;
-  registeredCount: number;
   category: string;
-  createdBy: string;
-  attendees: Attendee[];
-  status?: 'open' | 'closed' | 'cancelled';
+  venue: string;
+  city: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  capacity: number;
+  registered_count: number;
+  remaining_seats: number;
+  organizer_id: number;
+  organizer_name: string;
+  status: EventStatus;
+  registration_open: boolean;
+  created_at: string;
+}
+
+export interface EventPayload {
+  title: string;
+  description: string;
+  category: string;
+  venue: string;
+  city: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  capacity: number;
+  status: EventStatus;
+  registration_open?: boolean;
+}
+
+export interface PassRecord {
+  id: number;
+  event_id: number;
+  user_id: number;
+  pass_code: string;
+  status: RegistrationStatus;
+  registered_at: string;
+  event_title: string;
+  category: string;
+  venue: string;
+  city: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  event_status: EventStatus;
+  organizer_name: string;
+  attendee_name: string;
+  attendee_email: string;
+  student_id?: string | null;
+}
+
+export interface RosterEntry {
+  id: number;
+  event_id: number;
+  user_id: number;
+  pass_code: string;
+  status: RegistrationStatus;
+  registered_at: string;
+  full_name: string;
+  email: string;
+  organization?: string | null;
+  student_id?: string | null;
+  event_title: string;
+}
+
+export interface CategoryBreakdownItem {
+  category: string;
+  event_count: number;
+  capacity: number;
+  registrations: number;
+}
+
+export interface RecentRegistrationItem {
+  id: number;
+  pass_code: string;
+  status: RegistrationStatus;
+  registered_at: string;
+  attendee_name: string;
+  attendee_email: string;
+  event_id: number;
+  event_title: string;
+  event_category: string;
+}
+
+export interface SystemMetricsData {
+  total_events: number;
+  upcoming_events: number;
+  total_capacity: number;
+  confirmed_registrations: number;
+  checked_in_count: number;
+  available_seats: number;
+  avg_occupancy_pct: number;
+  category_breakdown: CategoryBreakdownItem[];
+  recent_registrations: RecentRegistrationItem[];
 }
