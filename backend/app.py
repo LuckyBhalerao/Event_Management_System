@@ -18,7 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from db import get_connection, init_db, utc_now_iso
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("EMS_SECRET_KEY", "ems-sqlite-flask-secret-2026")
+app.config["SECRET_KEY"] = os.environ.get("EMS_SECRET_KEY") or secrets.token_hex(32)
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 days
